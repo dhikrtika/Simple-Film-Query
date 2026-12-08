@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<!--
+index.html
+Satu halaman GUI: 7 menu query gabungan dan halaman kelola data (tambah, ubah, hapus).
+Setiap aksi menampilkan hasil dan query MySQL/MongoDB yang dijalankan.
+-->
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Streaming Film · MySQL + MongoDB</title>
+<style>
+  :root {
+    --bg: #f5f6f8; --panel: #ffffff; --teks: #1d2330; --redup: #667085; --garis: #e3e6ec;
+    --mysql: #00758f; --mysql-muda: #e3f2f5;
+    --mongo: #13834a; --mongo-muda: #e5f4ec;
+    --app: #6941c6;  --app-muda: #efeafc;
+    --ok: #13834a; --tolak: #b42318; --kompensasi: #b54708;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--teks); }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 16px;
+           padding: 14px 24px; background: var(--panel); border-bottom: 1px solid var(--garis); }
+  header h1 { font-size: 17px; margin: 0; }
+  header p { margin: 0; color: var(--redup); font-size: 13px; }
+  .status { display: flex; gap: 8px; }
+  .lampu { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; padding: 4px 10px;
+           border-radius: 99px; background: var(--bg); border: 1px solid var(--garis); }
+  .lampu i { width: 8px; height: 8px; border-radius: 50%; background: #c0c4cc; }
+  .lampu.nyala i { background: var(--ok); } .lampu.mati i { background: var(--tolak); }
+
+  main { display: grid; grid-template-columns: 270px 1fr; gap: 20px; padding: 20px 24px; max-width: 1400px; margin: 0 auto; }
+  nav { display: flex; flex-direction: column; gap: 6px; }
+  nav button { text-align: left; padding: 10px 12px; border: 1px solid var(--garis); background: var(--panel);
+               border-radius: 8px; cursor: pointer; font: inherit; color: var(--teks); }
+  nav button small { display: block; color: var(--redup); font-size: 12px; }
+  nav button:hover { border-color: #b8bdc7; }
+  nav button.aktif { border-color: var(--app); box-shadow: inset 3px 0 0 var(--app); }
+  nav h4 { margin: 10px 0 2px; font-size: 12px; letter-spacing: .05em; text-transform: uppercase; color: var(--redup); }
+  nav h4:first-child { margin-top: 0; }
+
+  section.panel { background: var(--panel); border: 1px solid var(--garis); border-radius: 10px; padding: 20px 22px; min-width: 0; }
+  h2 { margin: 0 0 4px; font-size: 20px; }
+  .deskripsi { color: var(--redup); margin: 0 0 14px; }
+  .sumber { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px; }
+  .sumber .gb { grid-column: 1 / -1; background: var(--app-muda); } .sumber .gb b { color: var(--app); }
+  select.pilih-query { min-width: 340px; font-weight: 600; }
+  .sumber div { border-radius: 8px; padding: 10px 12px; font-size: 13px; }
+  .sumber b { display: block; font-size: 12px; letter-spacing: .04em; text-transform: uppercase; }
+  .sumber .my { background: var(--mysql-muda); } .sumber .my b { color: var(--mysql); }
+  .sumber .mg { background: var(--mongo-muda); } .sumber .mg b { color: var(--mongo); }
+
+  form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; padding: 14px; background: var(--bg);
+         border-radius: 8px; margin-bottom: 8px; }
+  label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--redup); }
+  label.cek { flex-direction: row; align-items: center; gap: 6px; color: var(--teks); }
+  select, input:not([type=checkbox]), textarea { font: inherit; padding: 7px 9px; border: 1px solid var(--garis); border-radius: 6px; background: #fff; }
+  select { min-width: 180px; }
+  textarea { width: 420px; max-width: 100%; min-height: 60px; }
+  .genre { display: flex; flex-wrap: wrap; gap: 4px 14px; max-width: 520px; }
+  button.kecil { font: inherit; font-size: 13px; padding: 3px 10px; border: 1px solid var(--garis); border-radius: 6px;
+                 background: #fff; cursor: pointer; margin-right: 4px; }
+  button.kecil.hapus { color: var(--tolak); border-color: #f3c6c2; }
+  button.batal { font: inherit; padding: 8px 14px; border: 1px solid var(--garis); border-radius: 6px; background: #fff; cursor: pointer; }
+  td.wrap { white-space: normal; min-width: 220px; }
+  tr.diedit td { background: var(--app-muda); }
+  button.jalan { font: inherit; font-weight: 600; padding: 8px 18px; border: 0; border-radius: 6px;
+                 background: var(--app); color: #fff; cursor: pointer; }
+  button.jalan:disabled { opacity: .6; cursor: wait; }
+  .petunjuk { font-size: 13px; color: var(--redup); margin: 0 0 16px; }
+
+  .pesan { padding: 10px 14px; border-radius: 8px; margin: 14px 0; font-weight: 500; border-left: 4px solid; }
+  .pesan.sukses { background: var(--mongo-muda); border-color: var(--ok); }
+  .pesan.ditolak, .pesan.error { background: #fdecea; border-color: var(--tolak); }
+  .pesan.kompensasi { background: #fef3e2; border-color: var(--kompensasi); }
+  ul.info { margin: 12px 0; padding-left: 20px; } ul.info li { margin: 2px 0; }
+
+  h3 { font-size: 14px; margin: 18px 0 8px; }
+  .wadah-tabel { overflow-x: auto; border: 1px solid var(--garis); border-radius: 8px; }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; }
+  th, td { padding: 8px 12px; text-align: left; border-bottom: 1px solid var(--garis); white-space: nowrap; }
+  th { background: var(--bg); font-weight: 600; font-size: 13px; }
+  tr:last-child td { border-bottom: 0; }
+  td.angka { text-align: right; font-variant-numeric: tabular-nums; }
+  .kosong { color: var(--redup); padding: 12px; }
+
+  details { margin-top: 18px; } summary { cursor: pointer; font-weight: 600; font-size: 14px; }
+  .q { margin-top: 8px; border-radius: 8px; overflow: hidden; border: 1px solid var(--garis); }
+  .q span { display: block; font-size: 12px; font-weight: 600; padding: 4px 10px; color: #fff; }
+  .q.MySQL span { background: var(--mysql); } .q.MongoDB span { background: var(--mongo); } .q.Aplikasi span { background: var(--app); }
+  .q pre { margin: 0; padding: 10px 12px; background: #fbfbfc; font: 13px/1.5 ui-monospace, Menlo, monospace; white-space: pre-wrap; }
+  @media (max-width: 860px) { main { grid-template-columns: 1fr; } .sumber { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Platform Streaming Film</h1>
+    <p>Pengelolaan data langganan (MySQL) dan riwayat tontonan (MongoDB)</p>
+  </div>
+  <div class="status">
+    <span class="lampu" id="st-mysql"><i></i>MySQL</span>
+    <span class="lampu" id="st-mongodb"><i></i>MongoDB</span>
+  </div>
+</header>
+
+<main>
+  <nav id="nav"></nav>
+  <section class="panel" id="panel"></section>
+</main>
+
+<script>
+// ===== Query gabungan =====
+// Tiap query: sumber MySQL, sumber MongoDB, cara penggabungan, dan pilihan input.
+const hariOpsi = (daftar) => daftar.map((h) => [h, h ? `${h} hari terakhir` : 'Seluruh riwayat']);
+
+const MENU = [
+  { judul: 'Riwayat tontonan user', kelompok: 'Ambil data',
+    mysql: 'users (nama), film (judul)', mongo: 'riwayat_tontonan (sesi, durasi, perangkat)',
+    gabung: 'user_id dipakai mencari sesi di MongoDB, lalu film_id dari sesi dicari judulnya di MySQL (WHERE film_id IN ...).',
+    input: ['user', { nama: 'jumlah', label: 'Jumlah sesi', pilihan: [5, 10, 20, 50], bawaan: 10 }],
+    petunjuk: 'Coba user 1 (sering menonton) atau user 10 (belum pernah menonton).',
+    jalan: (v) => get(`/api/riwayat/${v.user}?jumlah=${v.jumlah}`) },
+  { judul: 'Film terpopuler', kelompok: 'Ambil data',
+    mysql: 'film, genre, film_genre (judul & genre)', mongo: 'riwayat_tontonan (jumlah sesi), ulasan_film (rating)',
+    gabung: 'Jika genre dipilih, film_id ber-genre itu diambil dari MySQL lalu dipakai $match di MongoDB. Jumlah sesi & rating dari MongoDB, judul & genre dari MySQL.',
+    input: ['genre', { nama: 'jumlah', label: 'Tampilkan', pilihan: [[3, 'Top 3'], [5, 'Top 5'], [10, 'Top 10']], bawaan: 5 }],
+    petunjuk: 'Data awal (semua genre): film 3, 7, lalu 1 di urutan teratas.',
+    jalan: (v) => get(`/api/top-film?jumlah=${v.jumlah}&genre=${v.genre}`) },
+  { judul: 'Pelanggan aktif yang tidak menonton', kelompok: 'Ambil data',
+    mysql: 'v_langganan_aktif (VIEW)', mongo: 'riwayat_tontonan (distinct user_id dalam periode)',
+    gabung: 'Selisih himpunan: pelanggan aktif (MySQL) dikurangi user yang menonton dalam periode (MongoDB).',
+    input: [{ nama: 'hari', label: 'Periode', pilihan: hariOpsi([7, 14, 30, 60]), bawaan: 30 }],
+    petunjuk: 'Data awal periode 30 hari: user 6 dan 7.',
+    jalan: (v) => get(`/api/aktif-tidak-menonton?hari=${v.hari}`) },
+  { judul: 'Pendapatan vs jam tonton per paket', kelompok: 'Ambil data',
+    mysql: 'v_pendapatan_per_paket (VIEW), langganan aktif (user → paket)', mongo: 'riwayat_tontonan (total durasi per user)',
+    gabung: 'Durasi tonton per user (MongoDB) dijumlahkan per paket memakai pasangan user → paket dari MySQL, lalu dibandingkan dengan pendapatan.',
+    input: [{ nama: 'hari', label: 'Periode jam tonton', pilihan: hariOpsi([0, 7, 30]), bawaan: 0 }],
+    petunjuk: '',
+    jalan: (v) => get(`/api/pendapatan?hari=${v.hari}`) },
+  { judul: 'Riwayat login + status langganan', kelompok: 'Ambil data',
+    mysql: 'users, langganan, paket_langganan, fn_sisa_hari() (FUNCTION)', mongo: "log_aktivitas (aktivitas = 'login')",
+    gabung: 'Untuk user_id yang sama: profil & langganan dari MySQL ditampilkan bersama log login dari MongoDB.',
+    input: ['user', { nama: 'jumlah', label: 'Jumlah login', pilihan: [5, 10, 20], bawaan: 10 }],
+    petunjuk: 'Coba user 1 (aktif), user 8 (berakhir), atau user 10 (belum berlangganan).',
+    jalan: (v) => get(`/api/login/${v.user}?jumlah=${v.jumlah}`) },
+  { judul: 'Tonton film', kelompok: 'Ubah data lintas database',
+    mysql: 'fn_sisa_hari() untuk cek langganan aktif, film', mongo: 'INSERT ke riwayat_tontonan & log_aktivitas',
+    gabung: 'Langganan dicek di MySQL dulu; hanya jika aktif, sesi baru ditulis ke MongoDB.',
+    input: ['user', 'film', { nama: 'tonton', label: 'Ditonton', pilihan: [['habis', 'Sampai habis (tamat)'], ['sebagian', 'Sebagian (belum tamat)']], bawaan: 'habis' }],
+    petunjuk: 'Coba user 10 (ditolak) lalu user 1 (diterima). Sesi tamat jika ditonton ≥ 90% durasi film.',
+    jalan: (v) => post('/api/tonton', { user_id: v.user, film_id: v.film, sampai_habis: v.tonton === 'habis' }) },
+  { judul: 'Perpanjang langganan', kelompok: 'Ubah data lintas database',
+    mysql: 'CALL sp_perpanjang_langganan (TRANSACTION, FOR UPDATE, SAVEPOINT, TRIGGER)', mongo: "INSERT log 'perpanjang_langganan'",
+    gabung: 'Transaksi MySQL COMMIT, lalu log ditulis ke MongoDB. Jika MongoDB gagal, langganan dibatalkan lewat UPDATE kompensasi di MySQL.',
+    input: ['user', 'paket', 'metode', 'bayar', 'gagal'],
+    petunjuk: 'Coba: user 1 → ditolak (masih aktif) · user 8 → berhasil · user 9 + bayar gagal → dibatalkan (SAVEPOINT) · user 10 + simulasi MongoDB gagal → kompensasi.',
+    jalan: (v) => post('/api/perpanjang', { user_id: v.user, paket_id: v.paket, metode: v.metode,
+                                            bayar_berhasil: v.bayar, simulasi_mongo_gagal: v.gagal }) },
+];
+
+let pilihan = { users: [], film: [], paket: [], genre: [] };
+let menuAktif = 0;
+
+const get = (url) => fetch(url).then((r) => r.json());
+const post = (url, body) => fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+                                         body: JSON.stringify(body) }).then((r) => r.json());
+
+const kirim = (method, url, body) => fetch(url, { method, headers: { 'Content-Type': 'application/json' },
+                                                  body: body ? JSON.stringify(body) : undefined }).then((r) => r.json());
+
+// Buat elemen; teks dimasukkan sebagai text node (aman dari HTML injection)
+function el(tag, atribut = {}, ...anak) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(atribut)) {
+    if (k === 'class') e.className = v; else if (k.startsWith('on')) e[k] = v; else e.setAttribute(k, v);
+  }
+  for (const a of anak.flat()) if (a != null) e.append(a instanceof Node ? a : String(a));
+  return e;
+}
+
+function opsi(daftar, fmt) { return daftar.map((x) => el('option', { value: x.id }, fmt(x))); }
+
+function buatInput(jenis) {
+  if (typeof jenis === 'object') {
+    return el('label', {}, jenis.label, el('select', { name: jenis.nama }, jenis.pilihan.map((p) => {
+      const [val, teks] = Array.isArray(p) ? p : [p, String(p)];
+      return el('option', { value: val, ...(val === jenis.bawaan ? { selected: '' } : {}) }, teks);
+    })));
+  }
+  switch (jenis) {
+    case 'user':   return el('label', {}, 'User', el('select', { name: 'user' }, opsi(pilihan.users, (u) => `${u.id} · ${u.nama}`)));
+    case 'film':   return el('label', {}, 'Film', el('select', { name: 'film' }, opsi(pilihan.film, (f) => `${f.id} · ${f.nama}`)));
+    case 'genre':  return el('label', {}, 'Genre', el('select', { name: 'genre' },
+                     el('option', { value: 0 }, 'Semua genre'), opsi(pilihan.genre, (g) => g.nama)));
+    case 'paket':  return el('label', {}, 'Paket', el('select', { name: 'paket' }, opsi(pilihan.paket, (p) => `${p.id} · ${p.nama}`)));
+    case 'metode': return el('label', {}, 'Metode bayar', el('select', { name: 'metode' },
+                     ['transfer', 'e-wallet', 'kartu_kredit'].map((m) => el('option', { value: m }, m))));
+    case 'bayar':  return el('label', { class: 'cek' }, el('input', { type: 'checkbox', name: 'bayar', checked: '' }), 'Pembayaran berhasil');
+    case 'gagal':  return el('label', { class: 'cek' }, el('input', { type: 'checkbox', name: 'gagal' }), 'Simulasikan MongoDB gagal');
+  }
+}
+
+function tandaiNav(kunci) {
+  document.querySelectorAll('nav button').forEach((b) => b.classList.toggle('aktif', b.dataset.kunci === kunci));
+}
+
+// Satu halaman untuk semua query gabungan; dropdown memilih query yang dijalankan
+function tampilMenu(i = menuAktif) {
+  menuAktif = i;
+  tandaiNav('query');
+  const detail = el('div');
+
+  const kelompok = [...new Set(MENU.map((m) => m.kelompok))];
+  const pilihQuery = el('select', { class: 'pilih-query', onchange: () => gambarDetail(Number(pilihQuery.value)) },
+    kelompok.map((k) => el('optgroup', { label: k },
+      MENU.map((m, j) => (m.kelompok === k ? el('option', { value: j }, `${j + 1}. ${m.judul}`) : null)))));
+  pilihQuery.value = i;
+
+  function gambarDetail(j) {
+    menuAktif = j;
+    const m = MENU[j];
+    const hasil = el('div', { id: 'hasil' });
+    const tombol = el('button', { class: 'jalan', type: 'submit' }, 'Jalankan');
+    const form = el('form', { onsubmit: async (e) => {
+        e.preventDefault();
+        const f = new FormData(form);
+        const nilai = {
+          user: Number(f.get('user')), film: Number(f.get('film')), paket: Number(f.get('paket')),
+          genre: Number(f.get('genre') ?? 0), jumlah: f.get('jumlah') ?? '', hari: f.get('hari') ?? '', tonton: f.get('tonton'),
+          metode: f.get('metode'), bayar: f.get('bayar') === 'on', gagal: f.get('gagal') === 'on',
+        };
+        tombol.disabled = true; tombol.textContent = 'Memproses…';
+        try { tampilHasil(hasil, await m.jalan(nilai)); }
+        catch { tampilHasil(hasil, { status: 'error', pesan: 'Server tidak merespons. Pastikan npm start masih berjalan.' }); }
+        tombol.disabled = false; tombol.textContent = 'Jalankan';
+        cekStatus();
+      } }, m.input.map(buatInput), tombol);
+
+    detail.replaceChildren(
+      el('div', { class: 'sumber' },
+        el('div', { class: 'my' }, el('b', {}, 'Data dari MySQL'), m.mysql),
+        el('div', { class: 'mg' }, el('b', {}, 'Data dari MongoDB'), m.mongo),
+        el('div', { class: 'gb' }, el('b', {}, 'Cara digabung'), m.gabung)),
+      form,
+      m.petunjuk ? el('p', { class: 'petunjuk' }, m.petunjuk) : null,
+      hasil,
+    );
+  }
+
+  document.getElementById('panel').replaceChildren(
+    el('h2', {}, 'Query gabungan MySQL + MongoDB'),
+    el('p', { class: 'deskripsi' }, 'Pilih query, atur pilihannya, lalu jalankan. Hasil dan query yang dijalankan tampil di bawah.'),
+    el('form', { onsubmit: (e) => e.preventDefault() }, el('label', {}, 'Pilih query', pilihQuery)),
+    detail,
+  );
+  gambarDetail(i);
+}
+
+function tampilHasil(wadah, d) {
+  const isi = [];
+  if (d.pesan) isi.push(el('div', { class: `pesan ${d.status}` }, d.pesan));
+  if (d.status === 'kompensasi' && !d.pesan) isi.push(el('div', { class: 'pesan kompensasi' }, 'Compensating transaction dijalankan'));
+  if (d.info?.length) isi.push(el('ul', { class: 'info' }, d.info.map((t) => el('li', {}, t))));
+  for (const t of d.tabel ?? []) {
+    if (t.judul) isi.push(el('h3', {}, t.judul));
+    isi.push(t.baris.length === 0
+      ? el('div', { class: 'wadah-tabel' }, el('div', { class: 'kosong' }, '(tidak ada data)'))
+      : el('div', { class: 'wadah-tabel' }, el('table', {},
+          el('thead', {}, el('tr', {}, t.kolom.map((k) => el('th', {}, k)))),
+          el('tbody', {}, t.baris.map((b) => el('tr', {}, b.map((v) => el('td', { class: typeof v === 'number' ? 'angka' : '' }, v))))))));
+  }
+  if (d.query?.length) {
+    isi.push(el('details', { open: '' }, el('summary', {}, 'Query yang dijalankan'),
+      d.query.map((q) => el('div', { class: `q ${q.db}` }, el('span', {}, q.db), el('pre', {}, q.teks)))));
+  }
+  wadah.replaceChildren(...isi);
+}
+
+async function cekStatus() {
+  try {
+    const s = await get('/api/status');
+    for (const db of ['mysql', 'mongodb']) {
+      const lampu = document.getElementById(`st-${db}`);
+      lampu.classList.toggle('nyala', s[db]); lampu.classList.toggle('mati', !s[db]);
+      lampu.title = s[db] ? 'Terhubung' : 'Tidak terhubung';
+    }
+  } catch { /* server tidak merespons */ }
+}
+
+async function muatPilihan() {
+  try { const p = await get('/api/pilihan'); if (p.users) pilihan = p; } catch { /* MySQL tidak terhubung */ }
+}
+
+// ===== Kelola data (tambah, ubah, hapus) =====
+// Tiap entri: field form, cara memuat daftar, kolom tabel, dan endpoint.
+const KELOLA = [
+  { kunci: 'users', judul: 'Users', ket: 'Tambah, ubah, hapus user',
+    mysql: 'users (INSERT, UPDATE, DELETE)', mongo: 'deleteMany riwayat, ulasan, log milik user yang dihapus',
+    petunjuk: 'User yang punya langganan tidak bisa dihapus (FOREIGN KEY RESTRICT). Coba tambah user baru lalu hapus.',
+    url: '/api/kelola/users',
+    field: (edit) => [
+      { nama: 'nama', label: 'Nama', tipe: 'text' },
+      { nama: 'email', label: 'Email', tipe: 'email' },
+      edit ? null : { nama: 'password', label: 'Password', tipe: 'password' },
+      { nama: 'tgl_lahir', label: 'Tanggal lahir', tipe: 'date', opsional: true },
+    ].filter(Boolean),
+    muat: () => get('/api/kelola/users'),
+    id: (r) => r.user_id,
+    kolom: ['user_id', 'Nama', 'Email', 'Tgl Lahir', 'Terdaftar', 'Langganan'],
+    baris: (r) => [r.user_id, r.nama, r.email, r.tgl_lahir ?? '-', r.tgl_daftar?.slice(0, 16) ?? '-', r.jumlah_langganan],
+    namaBaris: (r) => `user ${r.user_id} (${r.nama})` },
+
+  { kunci: 'film', judul: 'Film', ket: 'Tambah, ubah, hapus film + genre',
+    mysql: 'film, film_genre (dalam satu TRANSACTION)', mongo: 'deleteMany ulasan film yang dihapus; riwayat tontonan tetap disimpan',
+    petunjuk: 'Genre disimpan di tabel film_genre. Hapus film → film_genre ikut terhapus (ON DELETE CASCADE); riwayat tontonannya tetap ada dengan judul snapshot.',
+    url: '/api/kelola/film',
+    field: () => [
+      { nama: 'judul', label: 'Judul', tipe: 'text' },
+      { nama: 'tahun_rilis', label: 'Tahun rilis', tipe: 'number', opsional: true },
+      { nama: 'durasi_menit', label: 'Durasi (menit)', tipe: 'number', opsional: true },
+      { nama: 'rating_usia', label: 'Rating usia', tipe: 'select', pilihan: ['', 'SU', '13+', '17+', '21+'], opsional: true },
+      { nama: 'sinopsis', label: 'Sinopsis', tipe: 'textarea', opsional: true },
+      { nama: 'genre', label: 'Genre', tipe: 'genre' },
+    ],
+    muat: async () => { const d = await get('/api/kelola/film'); genreList = d.genre ?? []; return d.film ?? d; },
+    id: (r) => r.film_id,
+    nilai: (r) => ({ ...r, genre: r.genre_id ? r.genre_id.split(',') : [] }),
+    kolom: ['film_id', 'Judul', 'Tahun', 'Durasi', 'Usia', 'Genre'],
+    baris: (r) => [r.film_id, r.judul, r.tahun_rilis ?? '-', r.durasi_menit ?? '-', r.rating_usia ?? '-', r.genre ?? '-'],
+    namaBaris: (r) => `film ${r.film_id} (${r.judul})` },
+
+  { kunci: 'ulasan', judul: 'Ulasan film', ket: 'Tambah, ubah, hapus ulasan',
+    mysql: 'users, film (cek & ambil nama/judul)', mongo: 'ulasan_film (insertOne, updateOne $set, deleteOne)',
+    petunjuk: 'Rating di luar 1-5 ditolak. Satu user hanya bisa mengulas satu film sekali.',
+    url: '/api/kelola/ulasan',
+    field: (edit) => [
+      edit ? null : { nama: 'user_id', label: 'User', tipe: 'select', pilihan: pilihan.users.map((u) => [u.id, `${u.id} · ${u.nama}`]) },
+      edit ? null : { nama: 'film_id', label: 'Film', tipe: 'select', pilihan: pilihan.film.map((f) => [f.id, `${f.id} · ${f.nama}`]) },
+      { nama: 'rating', label: 'Rating', tipe: 'select', pilihan: ['5', '4', '3', '2', '1'] },
+      { nama: 'komentar', label: 'Komentar', tipe: 'textarea', opsional: true },
+    ].filter(Boolean),
+    muat: () => get('/api/kelola/ulasan'),
+    id: (r) => r._id,
+    kolom: ['Tanggal', 'User', 'Film', 'Rating', 'Komentar', 'Suka', 'Balasan'],
+    baris: (r) => [r.tanggal, `${r.user_id} · ${r.nama}`, `${r.film_id} · ${r.judul}`, r.rating, { wrap: r.komentar || '-' }, r.suka, r.balasan],
+    namaBaris: (r) => `ulasan ${r.nama} untuk "${r.judul}"` },
+
+  { kunci: 'riwayat', judul: 'Riwayat tontonan', ket: 'Lihat & hapus sesi per user',
+    mysql: 'film (judul)', mongo: 'riwayat_tontonan (find, deleteOne)',
+    petunjuk: 'Sesi baru ditambahkan lewat menu 6 (Tonton film).',
+    url: '/api/kelola/riwayat',
+    filterUser: true,
+    muat: (userId) => get(`/api/kelola/riwayat/${userId}`),
+    id: (r) => r._id,
+    kolom: ['Mulai', 'Film', 'Menit', 'Tamat', 'Perangkat'],
+    baris: (r) => [r.mulai, `${r.film_id} · ${r.judul}`, r.menit, r.tamat ? 'Ya' : 'Tidak', r.perangkat],
+    namaBaris: (r) => `sesi ${r.mulai} (${r.judul})` },
+];
+
+let genreList = [];
+
+function buatField(f, nilai) {
+  const v = nilai?.[f.nama];
+  const label = f.opsional ? `${f.label} (opsional)` : f.label;
+  if (f.tipe === 'genre') {
+    const dipilih = new Set((v ?? []).map(String));
+    return el('label', {}, label, el('div', { class: 'genre' }, genreList.map((g) =>
+      el('label', { class: 'cek' }, el('input', { type: 'checkbox', name: 'genre', value: g.genre_id,
+        ...(dipilih.has(String(g.genre_id)) ? { checked: '' } : {}) }), g.nama_genre))));
+  }
+  if (f.tipe === 'select') {
+    return el('label', {}, label, el('select', { name: f.nama }, f.pilihan.map((p) => {
+      const [val, teks] = Array.isArray(p) ? p : [p, p || '-'];
+      return el('option', { value: val, ...(String(v ?? '') === String(val) ? { selected: '' } : {}) }, teks);
+    })));
+  }
+  if (f.tipe === 'textarea') return el('label', {}, label, el('textarea', { name: f.nama }, v ?? ''));
+  return el('label', {}, label, el('input', { type: f.tipe, name: f.nama, value: v ?? '',
+    ...(f.opsional ? {} : { required: '' }) }));
+}
+
+function tampilKelola(k) {
+  tandaiNav(k.kunci);
+  const wadahForm = el('div');
+  const hasil = el('div');
+  const wadahTabel = el('div');
+  let diedit = null;      // baris yang sedang diubah (null = mode tambah)
+  let userRiwayat = pilihan.users[0]?.id;
+
+  async function muatDaftar() {
+    let rows;
+    try { rows = await k.muat(userRiwayat); } catch { rows = { pesan: 'Server tidak merespons.' }; }
+    if (!Array.isArray(rows)) {
+      wadahTabel.replaceChildren(el('div', { class: 'pesan error' }, rows.pesan ?? 'Gagal memuat data.'));
+      return;
+    }
+    const tbody = rows.map((r) => el('tr', { class: diedit && k.id(diedit) === k.id(r) ? 'diedit' : '' },
+      k.baris(r).map((v) => v && typeof v === 'object'
+        ? el('td', { class: 'wrap' }, v.wrap)
+        : el('td', { class: typeof v === 'number' ? 'angka' : '' }, v)),
+      el('td', {},
+        k.field ? el('button', { class: 'kecil', onclick: () => { diedit = r; gambarForm(); muatDaftar(); window.scrollTo(0, 0); } }, 'Ubah') : null,
+        el('button', { class: 'kecil hapus', onclick: () => hapus(r) }, 'Hapus'))));
+    wadahTabel.replaceChildren(
+      el('h3', {}, `Daftar data (${rows.length})`),
+      rows.length === 0
+        ? el('div', { class: 'wadah-tabel' }, el('div', { class: 'kosong' }, '(tidak ada data)'))
+        : el('div', { class: 'wadah-tabel' }, el('table', {},
+            el('thead', {}, el('tr', {}, k.kolom.map((c) => el('th', {}, c)), el('th', {}, 'Aksi'))),
+            el('tbody', {}, tbody))));
+  }
+
+  async function setelahAksi(d) {
+    tampilHasil(hasil, d);
+    if (d.status === 'sukses') { diedit = null; gambarForm(); await muatPilihan(); }
+    await muatDaftar();
+    cekStatus();
+  }
+
+  async function hapus(r) {
+    if (!confirm(`Hapus ${k.namaBaris(r)}?`)) return;
+    try { await setelahAksi(await kirim('DELETE', `${k.url}/${k.id(r)}`)); }
+    catch { tampilHasil(hasil, { status: 'error', pesan: 'Server tidak merespons.' }); }
+  }
+
+  function gambarForm() {
+    if (k.filterUser) {
+      const pilih = el('select', { onchange: () => { userRiwayat = pilih.value; muatDaftar(); } },
+        opsi(pilihan.users, (u) => `${u.id} · ${u.nama}`));
+      pilih.value = userRiwayat ?? '';
+      wadahForm.replaceChildren(el('form', { onsubmit: (e) => e.preventDefault() }, el('label', {}, 'User', pilih)));
+      return;
+    }
+    const edit = Boolean(diedit);
+    const nilai = edit ? (k.nilai ? k.nilai(diedit) : diedit) : null;
+    const tombol = el('button', { class: 'jalan', type: 'submit' }, edit ? 'Simpan perubahan' : 'Tambah');
+    const form = el('form', { onsubmit: async (e) => {
+        e.preventDefault();
+        const fd = new FormData(form);
+        const body = Object.fromEntries([...fd.keys()].map((n) => [n, n === 'genre' ? fd.getAll(n) : fd.get(n)]));
+        if (k.field(edit).some((f) => f.tipe === 'genre') && !body.genre) body.genre = [];
+        tombol.disabled = true;
+        try { await setelahAksi(await kirim(edit ? 'PUT' : 'POST', edit ? `${k.url}/${k.id(diedit)}` : k.url, body)); }
+        catch { tampilHasil(hasil, { status: 'error', pesan: 'Server tidak merespons.' }); }
+        tombol.disabled = false;
+      } },
+      k.field(edit).map((f) => buatField(f, nilai)),
+      tombol,
+      edit ? el('button', { class: 'batal', type: 'button', onclick: () => { diedit = null; gambarForm(); muatDaftar(); } }, 'Batal') : null);
+    wadahForm.replaceChildren(el('h3', {}, edit ? `Ubah ${k.namaBaris(diedit)}` : 'Tambah data baru'), form);
+  }
+
+  document.getElementById('panel').replaceChildren(
+    el('h2', {}, `Kelola: ${k.judul}`),
+    el('p', { class: 'deskripsi' }, k.ket),
+    el('div', { class: 'sumber' },
+      el('div', { class: 'my' }, el('b', {}, 'MySQL'), k.mysql),
+      el('div', { class: 'mg' }, el('b', {}, 'MongoDB'), k.mongo)),
+    wadahForm,
+    el('p', { class: 'petunjuk' }, k.petunjuk),
+    hasil,
+    wadahTabel,
+  );
+  gambarForm();
+  // Film butuh daftar genre dari muatDaftar sebelum form digambar
+  muatDaftar().then(() => { if (k.kunci === 'film' && !diedit) gambarForm(); });
+}
+
+async function mulai() {
+  document.getElementById('nav').replaceChildren(...[
+    el('h4', {}, 'Query'),
+    el('button', { 'data-kunci': 'query', onclick: () => tampilMenu() },
+      'Query gabungan', el('small', {}, `${MENU.length} query: ambil & ubah data lintas database`)),
+    el('h4', {}, 'Kelola data'),
+    KELOLA.map((k) => el('button', { 'data-kunci': k.kunci, onclick: () => tampilKelola(k) },
+      k.judul, el('small', {}, k.ket))),
+  ].flat());
+  await cekStatus();
+  await muatPilihan();
+  tampilMenu(0);
+}
+mulai();
+</script>
+</body>
+</html>
