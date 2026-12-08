@@ -2,7 +2,7 @@
   Proyek   : Final Project Basis Data Lanjut - Platform Streaming Film (MySQL + MongoDB)
   File     : erd/erd.md
   Fungsi   : ERD MySQL streaming_db versi Mermaid, tabel kardinalitas + penjelasan relasi,
-             dan diagram arsitektur aplikasi (Python -> MySQL & MongoDB).
+             dan diagram arsitektur aplikasi (Node.js -> MySQL & MongoDB).
   Urutan   : Dokumen pendamping erd/erd.drawio (sumber gambar erd/erd.png). Tidak perlu dijalankan.
 -->
 
@@ -111,11 +111,11 @@ Notasi crow's foot yang dipakai: `||` = tepat satu (wajib), `o{` = nol atau bany
 ## 4. Hubungan lintas database (MySQL ↔ MongoDB)
 
 MongoDB (`streaming_log`) tidak memiliki foreign key. Setiap dokumen hanya menyimpan nilai ID dari
-MySQL sebagai **referensi**; penggabungan data dilakukan di aplikasi Python.
+MySQL sebagai **referensi**; penggabungan data dilakukan di aplikasi (server Node.js).
 
 | Collection | Field referensi | Merujuk ke | Field bersarang |
 |---|---|---|---|
-| `riwayat_tontonan` | `user_id`, `film_id` | `users.user_id`, `film.film_id` | `perangkat{}` (jenis, os), `events[]` (aksi, detik, waktu) |
+| `riwayat_tontonan` | `user_id`, `film_id` (+ snapshot `judul`) | `users.user_id`, `film.film_id` | `perangkat{}` (jenis, os), `events[]` (aksi, detik, waktu) |
 | `ulasan_film` | `user_id`, `film_id` | `users.user_id`, `film.film_id` | `disukai_oleh[]` (daftar user_id), `balasan[]` (user_id, isi, tanggal) |
 | `log_aktivitas` | `user_id` | `users.user_id` | `detail{}` (isi berbeda per aktivitas, mis. `kata_kunci`, `dari`/`ke`) |
 
@@ -123,7 +123,9 @@ MySQL sebagai **referensi**; penggabungan data dilakukan di aplikasi Python.
 
 ```mermaid
 flowchart LR
-    APP["Aplikasi CLI Python<br/>app/main.py<br/>(mysql-connector-python, pymongo, tabulate)"]
+    WEB["Peramban<br/>app/public/index.html"]
+    APP["Server Node.js + Express<br/>app/server.js<br/>(mysql2, mongodb driver)"]
+    WEB -- "HTTP + JSON (fetch)" --> APP
 
     subgraph MYSQL["MySQL — streaming_db (data terstruktur & transaksi ACID)"]
         direction TB
@@ -147,4 +149,4 @@ flowchart LR
 
 Pola kerja query gabungan: aplikasi mengambil data dari satu database, mengumpulkan daftar ID,
 lalu menanyakan database lain dengan `WHERE ... IN (...)` (MySQL) atau `$in` (MongoDB), kemudian
-menggabungkan hasilnya di Python dan menampilkannya sebagai tabel.
+menggabungkan hasilnya di server Node.js dan mengirimkannya ke halaman web untuk ditampilkan sebagai tabel.
