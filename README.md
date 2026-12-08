@@ -37,6 +37,7 @@ Project-Basdat/
 │   ├── package.json   ← daftar library (express, mysql2, mongodb)
 │   └── .env.example   ← contoh konfigurasi koneksi (salin menjadi .env)
 └── erd/
+    ├── erd.png        ← gambar ERD MySQL (sama dengan Gambar 3.1 laporan)
     ├── erd.drawio     ← ERD MySQL + struktur MongoDB (buka di app.diagrams.net)
     └── erd.md         ← ERD versi Mermaid + penjelasan relasi
 ```

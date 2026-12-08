@@ -3,13 +3,15 @@
   File     : erd/erd.md
   Fungsi   : ERD MySQL streaming_db versi Mermaid, tabel kardinalitas + penjelasan relasi,
              dan diagram arsitektur aplikasi (Node.js -> MySQL & MongoDB).
-  Urutan   : Dokumen pendamping erd/erd.drawio (sumber gambar erd/erd.png). Tidak perlu dijalankan.
+  Urutan   : Dokumen pendamping erd/erd.drawio dan erd/erd.png. Tidak perlu dijalankan.
 -->
 
 # ERD Platform Streaming Film
 
-Versi gambar ada di `erd/erd.drawio` (halaman **ERD MySQL** dan **Struktur MongoDB**).
-Ekspor PNG dilakukan manual lewat draw.io: *File → Export as → PNG* → simpan sebagai `erd/erd.png`.
+- `erd/erd.png`: gambar diagram Mermaid pada bagian 1 di bawah; gambar yang sama dipakai sebagai
+  Gambar 3.1 di laporan.
+- `erd/erd.drawio`: versi draw.io (buka di app.diagrams.net), berisi halaman **ERD MySQL** dan
+  **Struktur MongoDB**.
 
 ## 1. ERD MySQL (`streaming_db`)
 
@@ -77,16 +79,18 @@ erDiagram
 
 ## 2. Tabel kardinalitas
 
-| No | Relasi | Kardinalitas | Partisipasi | Diwujudkan oleh |
-|---|---|---|---|---|
-| 1 | `users` — `langganan` | 1 : N | user boleh belum punya langganan (0..N); langganan wajib punya 1 user | FK `langganan.user_id` → `users.user_id` |
-| 2 | `paket_langganan` — `langganan` | 1 : N | paket boleh belum dipakai (0..N); langganan wajib punya 1 paket | FK `langganan.paket_id` → `paket_langganan.paket_id` |
-| 3 | `langganan` — `pembayaran` | 1 : N | setiap langganan punya ≥1 pembayaran (1..N); pembayaran wajib milik 1 langganan | FK `pembayaran.langganan_id` → `langganan.langganan_id` |
-| 4 | `film` — `film_genre` | 1 : N | setiap film punya 1–3 genre (1..N) | FK `film_genre.film_id` → `film.film_id` |
-| 5 | `genre` — `film_genre` | 1 : N | genre boleh belum dipakai film mana pun (0..N) | FK `film_genre.genre_id` → `genre.genre_id` |
-| — | `film` — `genre` | **M : N** | hasil gabungan relasi 4 dan 5 | tabel penghubung `film_genre` (PK komposit `film_id, genre_id`) |
+| No | Relasi | Kardinalitas | Partisipasi | Diwujudkan oleh | ON DELETE |
+|---|---|---|---|---|---|
+| 1 | `users` — `langganan` | 1 : N | user boleh belum punya langganan (0..N); langganan wajib punya 1 user | FK `langganan.user_id` → `users.user_id` | RESTRICT |
+| 2 | `paket_langganan` — `langganan` | 1 : N | paket boleh belum dipakai (0..N); langganan wajib punya 1 paket | FK `langganan.paket_id` → `paket_langganan.paket_id` | RESTRICT |
+| 3 | `langganan` — `pembayaran` | 1 : N | setiap langganan punya ≥1 pembayaran (1..N); pembayaran wajib milik 1 langganan | FK `pembayaran.langganan_id` → `langganan.langganan_id` | RESTRICT |
+| 4 | `film` — `film_genre` | 1 : N | setiap film punya 1–3 genre (1..N) | FK `film_genre.film_id` → `film.film_id` | CASCADE |
+| 5 | `genre` — `film_genre` | 1 : N | genre boleh belum dipakai film mana pun (0..N) | FK `film_genre.genre_id` → `genre.genre_id` | CASCADE |
+| — | `film` — `genre` | **M : N** | hasil gabungan relasi 4 dan 5 | tabel penghubung `film_genre` (PK komposit `film_id, genre_id`) | — |
 
 Notasi crow's foot yang dipakai: `||` = tepat satu (wajib), `o{` = nol atau banyak, `|{` = satu atau banyak.
+Semua FK juga memakai `ON UPDATE CASCADE`. RESTRICT menjaga catatan uang dan riwayat langganan agar
+tidak terhapus; CASCADE dipakai pada `film_genre` karena barisnya hanya bermakna jika film dan genrenya ada.
 
 ## 3. Penjelasan relasi (siap dikutip ke laporan)
 
@@ -112,6 +116,8 @@ Notasi crow's foot yang dipakai: `||` = tepat satu (wajib), `o{` = nol atau bany
 
 MongoDB (`streaming_log`) tidak memiliki foreign key. Setiap dokumen hanya menyimpan nilai ID dari
 MySQL sebagai **referensi**; penggabungan data dilakukan di aplikasi (server Node.js).
+Akun MongoDB `app_streaming` (role `readWrite` pada `streaming_log`, dibuat oleh `mongodb/user.js`)
+berlaku ketika `mongod` dijalankan dengan `--auth`; pada lingkungan uji lokal MongoDB berjalan tanpa autentikasi.
 
 | Collection | Field referensi | Merujuk ke | Field bersarang |
 |---|---|---|---|
@@ -139,11 +145,11 @@ flowchart LR
         direction TB
         D1["riwayat_tontonan<br/>sesi menonton + events[] + perangkat{}"]
         D2["ulasan_film<br/>rating, komentar, balasan[], disukai_oleh[]"]
-        D3["log_aktivitas<br/>login, logout, cari, ganti_paket, perpanjang_langganan"]
+        D3["log_aktivitas<br/>login, logout, cari, ganti_paket, perpanjang_langganan, tonton"]
     end
 
     APP -- "SELECT / CALL sp_perpanjang_langganan<br/>fn_sisa_hari, view (user: app_streaming)" --> MYSQL
-    APP -- "find / aggregate / insertOne<br/>(user: app_streaming, role readWrite)" --> MONGO
+    APP -- "find / aggregate / insert / update / delete<br/>(mongodb driver)" --> MONGO
     MONGO -. "user_id / film_id (referensi ke MySQL)" .-> MYSQL
 ```
 
