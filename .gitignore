@@ -1,0 +1,9 @@
+# Kredensial lokal
+.env
+# Library hasil npm install
+node_modules/
+# Catatan kerja & konfigurasi editor
+.claude/
+CLAUDE.md
+# File sistem
+.DS_Store
