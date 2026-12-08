@@ -1,0 +1,18 @@
+{
+  "name": "streaming-film-bdl",
+  "version": "1.0.0",
+  "description": "GUI web untuk data streaming film di MySQL dan MongoDB",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=21.7"
+  },
+  "dependencies": {
+    "express": "^5.1.0",
+    "mongodb": "^6.10.0",
+    "mysql2": "^3.11.0"
+  }
+}
