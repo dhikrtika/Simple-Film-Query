@@ -36,19 +36,10 @@ Project-Basdat/
 │   ├── public/index.html ← halaman GUI (menu, form tambah/ubah, tombol hapus)
 │   ├── package.json   ← daftar library (express, mysql2, mongodb)
 │   └── .env.example   ← contoh konfigurasi koneksi (salin menjadi .env)
-├── erd/
-│   ├── erd.drawio     ← ERD MySQL + struktur MongoDB (buka di app.diagrams.net)
-│   └── erd.md         ← ERD versi Mermaid + penjelasan relasi
-└── laporan/
-    └── laporan.docx
+└── erd/
+    ├── erd.drawio     ← ERD MySQL + struktur MongoDB (buka di app.diagrams.net)
+    └── erd.md         ← ERD versi Mermaid + penjelasan relasi
 ```
-
-## Yang dikumpulkan
-
-1. File SQL (`sql/`)
-2. File MongoDB (`mongodb/`)
-3. Aplikasi kecil (`app/`)
-4. Laporan (`laporan/`)
 
 ## Cara menjalankan
 
